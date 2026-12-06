@@ -2,6 +2,41 @@
 
 E-commerce acadêmico de produtos para casa, estruturado para demonstrar desenvolvimento seguro, segmentação e princípios de Zero Trust. Não há integração nem simulação de pagamento — é um recorte funcional para o laboratório de segurança.
 
+## Resumo rápido
+
+A loja em si é simples. O trabalho está em tudo que fica em volta dela: a aplicação rodou num laboratório com DMZ e rede interna separadas por um pfSense, e cada camada tem sua própria defesa e sua própria detecção.
+
+```mermaid
+flowchart LR
+    U[Navegador] -->|HTTPS| W
+    subgraph DMZ [DMZ 192.168.9.34]
+        W[Nginx + ModSecurity<br/>OWASP CRS]
+        F2B[Fail2ban]
+    end
+    subgraph INT [Rede interna 192.168.9.50]
+        B[Django + Gunicorn]
+        P[(PostgreSQL)]
+        V[OpenBao]
+        WZ[Wazuh]
+    end
+    W -->|mTLS| B
+    B -->|TLS verify-full| P
+    B -. segredos .-> V
+    W -. logs .-> WZ
+    B -. logs .-> WZ
+```
+
+O que tem aqui, por camada:
+
+- **Borda:** WAF com ModSecurity e OWASP Core Rule Set, rate limiting no login, allowlist de `Host` e HSTS. O Fail2ban bane IPs a partir do access log do WAF.
+- **Transporte:** TLS em todos os saltos, inclusive os internos. O WAF fala com o backend por mTLS, e o backend só fala com o Postgres com `verify-full`. Estar dentro da rede não dá confiança a ninguém.
+- **Aplicação:** MFA (TOTP) obrigatório, RBAC com quatro papéis, autorização por objeto (um cliente não enxerga carrinho nem pedido de outro), throttling de login e logs de segurança em JSON.
+- **Segredos:** nada no repositório. Em produção eles chegam aos containers como Docker Secrets, e a origem é um cofre OpenBao com auditoria enviada pro Wazuh.
+- **Detecção:** Falco no host (eBPF) e regras e decoders próprios no Wazuh pros eventos da aplicação, do Fail2ban, do Falco, do cofre e do Twingate, com resposta ativa a alguns alertas.
+- **Testes:** 115 testes no backend, e varreduras com Semgrep, Trivy e OWASP ZAP (autenticado) em [`security/`](security/).
+
+A documentação de cada parte está em [`docs/`](docs/). A de detecção ([`deteccao.md`](docs/deteccao.md) e [`wazuh.md`](docs/wazuh.md)) é a mais detalhada.
+
 ## Funcionalidades
 
 - Catálogo público de produtos.
@@ -68,6 +103,15 @@ Contas de staff/superusuário exigem MFA (TOTP) para acessar `/admin/`. Primeiro
 4. A partir daí, todo login em `/admin/` pede usuário, senha e o código do app.
 
 Guarde os códigos de backup exibidos na configuração — eles permitem entrar caso perca acesso ao autenticador.
+
+## Conta de avaliação
+
+O `seed_test_user` cria a conta `teste@pucparana.com` com uma senha fixa e sem MFA, pra que quem fosse avaliar o trabalho conseguisse entrar na loja sem precisar configurar um app autenticador. Ela foi uma decisão consciente do laboratório, não um descuido, e tem travas:
+
+- só tem o papel `tester`, que é igual a cliente. Mesmo que alguém coloque a conta num grupo privilegiado ou marque `is_staff` direto no banco, o código continua tratando ela como cliente, e o Admin recusa salvar essa combinação (ver [Autorização](docs/authorization.md));
+- a isenção vem da variável `MFA_EXEMPT_USERS`. Fora de uma avaliação, o certo é subir com `MFA_EXEMPT_USERS=""` e não rodar o `seed_test_user`.
+
+Como a senha está publicada aqui, essa conta nunca deve existir num ambiente acessível de fora do laboratório.
 
 ## Alertas de segurança
 
