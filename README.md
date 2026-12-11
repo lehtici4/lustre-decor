@@ -1,5 +1,7 @@
 # LustreDecor
 
+> 🇺🇸 **In English:** a home-goods e-commerce built as a security lab at PUCPR (Brazil). The store itself is simple; the work is everything around it. It ran on two VMs (DMZ and internal network) with Zero Trust admin access through Twingate, a WAF (Nginx + ModSecurity + OWASP CRS), mTLS between the WAF and the backend, TLS 1.3 `verify-full` to PostgreSQL, mandatory TOTP MFA, role-based access control, an OpenBao secrets vault, Docker Swarm, and detection and automated response with Wazuh, Falco and Fail2ban. My part was the application and the detection side: live detection validation, the authenticated application pentest, custom Wazuh rules and decoders, and the application's security logging. The documentation below is in Portuguese.
+
 E-commerce de produtos para casa construído como laboratório de segurança na PUCPR. A loja em si é simples (catálogo, carrinho, pedidos e um marketplace de parceiros). O trabalho está em volta dela: a aplicação roda em duas VMs, uma na DMZ e outra na rede interna, e cada camada tem a sua defesa e a sua detecção.
 
 Projeto acadêmico em equipe. A minha parte foi a aplicação e a detecção: validação da detecção ao vivo, pentest autenticado da aplicação, regras e decoders do Wazuh e instrumentação dos logs da aplicação.
