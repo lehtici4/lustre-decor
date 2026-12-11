@@ -2,12 +2,7 @@
 
 E-commerce de produtos para casa construído como laboratório de segurança na PUCPR. A loja em si é simples (catálogo, carrinho, pedidos e um marketplace de parceiros). O trabalho está em volta dela: a aplicação roda em duas VMs, uma na DMZ e outra na rede interna, e cada camada tem a sua defesa e a sua detecção.
 
-Projeto da **Equipe 9**: Letícia Vieira e Nathan Machado Josviak.
-
-| Pessoa | Frente |
-|---|---|
-| Letícia | validação da detecção ao vivo, pentest autenticado da aplicação, regras e decoders do Wazuh e instrumentação de logs da aplicação |
-| Nathan | levantamento e exploração de rede e host, e a frente do pfSense |
+Projeto acadêmico em equipe. A minha parte foi a aplicação e a detecção: validação da detecção ao vivo, pentest autenticado da aplicação, regras e decoders do Wazuh e instrumentação dos logs da aplicação.
 
 ## Arquitetura
 
