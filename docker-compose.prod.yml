@@ -48,7 +48,7 @@ services:
     # Sem read_only aqui: a própria imagem base renderiza a configuração do
     # Nginx e do ModSecurity a cada início (templates -> /etc/nginx,
     # regras do CRS -> /etc/modsecurity.d), é assim que ela foi desenhada
-    # para funcionar. Ver docs/security.md — "Limites atuais".
+    # para funcionar. Ver README.md — "Limites atuais".
     security_opt:
       - no-new-privileges:true
     cap_drop:
@@ -95,7 +95,7 @@ services:
       POSTGRES_MIGRATION_PASSWORD_FILE: /run/secrets/postgres_password
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
       # Alertas de segurança (força bruta bloqueada, acesso a objeto de outro
-      # usuário) via e-mail para o Mailpit local — ver docs/security.md.
+      # usuário) via e-mail para o Mailpit local — ver README.md.
       # DJANGO_ADMINS vazio por padrão: sem isso configurado no seu .env,
       # os alertas simplesmente não são enviados (não quebra nada).
       DJANGO_ADMINS: ${DJANGO_ADMINS:-}

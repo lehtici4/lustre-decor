@@ -7,7 +7,7 @@
     1004xx  Fail2ban (nas duas VMs)
     1006xx  cofre OpenBao (/var/log/openbao/audit.log, só na .50)
   Decoders em local_decoder.xml. Cada regra aponta o teste do plano (T..) e a
-  técnica ATT&CK. Linhas de exemplo para o wazuh-logtest em docs/wazuh.md.
+  técnica ATT&CK. Linhas de exemplo para o wazuh-logtest em README.md.
 -->
 
 <group name="lustre_decor,backend,">

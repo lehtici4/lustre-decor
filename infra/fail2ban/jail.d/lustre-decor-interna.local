@@ -1,5 +1,5 @@
 # Fail2ban — host interno (192.168.9.50). Instalado por
-# infra/scripts/install-fail2ban.sh interna. Ver docs/deteccao.md.
+# infra/scripts/install-fail2ban.sh interna. Ver README.md.
 #
 # Só SSH: a aplicação não é publicada para fora a partir deste host (o
 # backend só é alcançado pela DMZ via pfSense, e o login é tratado na DMZ).

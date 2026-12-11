@@ -1,7 +1,7 @@
 # Cofre de segredos (OpenBao) na VM interna (192.168.9.50) — stack Swarm
 # SEPARADO, como o do Wazuh: sobe, atualiza e cai sem tocar na aplicação.
 #
-# Papel no projeto (docs/cofre.md):
+# Papel no projeto (README.md):
 #   - fonte da verdade dos segredos (KV v2 em "lustre/"); os serviços continuam
 #     recebendo Docker Secrets, criados a partir do cofre por
 #     infra/scripts/cofre-para-swarm.sh. A loja NÃO depende do cofre estar

@@ -12,13 +12,13 @@ RUN npm run build
 # Imagem oficial do projeto OWASP CRS: Nginx com o módulo ModSecurity 3 já
 # compilado e o Core Rule Set instalado. Tag pinada (versão do CRS + variante
 # + data do build), não a tag flutuante "nginx-alpine" — mesmo princípio já
-# aplicado à imagem do Nginx puro (ver docs/security.md, A08).
+# aplicado à imagem do Nginx puro (ver README.md, A08).
 # Referência no momento em que foi pinada: sha256:1503b5ab7b8f8799d1525cd2a1690dfcdd5cc251a705523aa5783dd20e038b1b
 FROM owasp/modsecurity-crs:4.28.0-nginx-alpine-202608131208
 
 # Pacotes do SO com correção já publicada no Alpine mas ainda não incorporada
 # a esta imagem base (mesmo achado do Trivy que já apareceu na imagem do
-# backend — ver docs/security.md, A03). Precisa de root; devolve para o
+# backend — ver README.md, A03). Precisa de root; devolve para o
 # usuário sem privilégios da imagem original logo em seguida.
 # /var/log/lustre-waf: destino do access log lido pelo Fail2ban. Na DMZ é
 # substituído por um bind mount do host (docker-compose.dmz.yml); nos outros

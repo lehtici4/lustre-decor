@@ -10,7 +10,7 @@
 # nginx/Dockerfile.
 
 # Rate limiting adicional no login, em complemento ao throttling do DRF
-# (defesa em profundidade — ver docs/security.md).
+# (defesa em profundidade — ver README.md).
 limit_req_zone $binary_remote_addr zone=login_limit:10m rate=5r/m;
 # Segunda etapa do login (código TOTP / backup). Um pouco mais folgado que o
 # login — o usuário pode errar a digitação — mas ainda inviabiliza força bruta

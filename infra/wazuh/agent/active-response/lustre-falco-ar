@@ -8,7 +8,7 @@ do manager), como root, chamado pelo wazuh-execd. Instalado em
 /var/ossec/active-response/bin/lustre-falco-ar por
 infra/scripts/install-wazuh-agent.sh. Só usa a biblioteca padrão do Python.
 
-Ação por regra (o script decide pela regra do Falco; ver docs/wazuh.md):
+Ação por regra (o script decide pela regra do Falco; ver README.md):
 
   100210 shell em container             \
   100211 docker.sock / privilegiado      |  coleta evidência (container

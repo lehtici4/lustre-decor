@@ -6,7 +6,7 @@
 # Cada regra aponta o teste do plano (Quadro 7) e as TTPs do Quadro 6.
 # Usa só macros/listas do falco_rules.yaml estável (spawned_process,
 # container, open_read, open_write) ou definidas aqui (prefixo lustre_).
-# Ver docs/deteccao.md — inclui como disparar cada regra de propósito.
+# Ver README.md — inclui como disparar cada regra de propósito.
 
 # ---------------------------------------------------------------------------
 # Escopo: containers da aplicação

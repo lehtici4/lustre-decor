@@ -55,7 +55,7 @@ chmod 600 "$DUMP_FILE"
 sha256sum "$DUMP_FILE" > "$SUM_FILE"
 
 # Prova rapida de que o arquivo e um dump valido (nao testa restauracao
-# completa — isso fica pro teste manual de recuperacao, ver docs/security.md
+# completa — isso fica pro teste manual de recuperacao, ver README.md
 # ou o roteiro de evidencias do Sprint 1).
 if ! pg_restore --list "$DUMP_FILE" > /dev/null 2>&1; then
   echo "[$(date -Is)] AVISO: pg_restore --list falhou para $DUMP_FILE (dump pode estar corrompido)" >&2

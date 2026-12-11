@@ -9,7 +9,7 @@ class Store(models.Model):
     parceiros que administram os produtos e os pedidos dessa loja.
 
     Só um administrador cria lojas e vincula parceiros (Django Admin, com
-    MFA) — o cadastro público sempre gera cliente. Ver docs/authorization.md."""
+    MFA) — o cadastro público sempre gera cliente. Ver README.md."""
 
     name = models.CharField("nome", max_length=200, unique=True)
     active = models.BooleanField("ativa", default=True)

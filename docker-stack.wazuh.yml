@@ -19,7 +19,7 @@
 #   docker stack deploy -c docker-stack.wazuh.yml wazuh
 #
 # Swarm: sem `depends_on` (o dashboard reinicia até o indexer responder) e
-# `security_opt` é ignorado — ver docs/wazuh.md.
+# `security_opt` é ignorado — ver README.md.
 
 services:
   indexer:

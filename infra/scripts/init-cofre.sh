@@ -12,7 +12,7 @@
 #
 # NÃO inicializa o cofre: o `bao operator init` mostra as chaves de unseal e
 # o root token uma única vez e tem que ser feito por quem vai guardá-las
-# (docs/cofre.md, "Cerimônia de inicialização").
+# (README.md, "Cerimônia de inicialização").
 set -euo pipefail
 
 [ "$(id -u)" -eq 0 ] || { echo "Rode com sudo." >&2; exit 1; }
@@ -75,7 +75,7 @@ for _ in $(seq 1 60); do
 Próximo passo (quem vai guardar as chaves, SEM ninguém olhando a tela):
   docker exec -it $(docker ps -qf name=cofre_openbao) bao operator init -key-shares=3 -key-threshold=2
 Depois: 2x `bao operator unseal` e ./infra/scripts/configurar-cofre.sh
-Detalhes em docs/cofre.md.
+Detalhes em README.md.
 NEXT
       exit 0
     fi

@@ -49,7 +49,7 @@ services:
       POSTGRES_MIGRATION_PASSWORD_FILE: /run/secrets/postgres_password
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
       # Alertas de segurança (força bruta bloqueada, acesso a objeto de outro
-      # usuário) via e-mail para o Mailpit local — ver docs/security.md.
+      # usuário) via e-mail para o Mailpit local — ver README.md.
       # DJANGO_ADMINS vazio por padrão: sem isso configurado no seu .env,
       # os alertas simplesmente não são enviados (não quebra nada).
       DJANGO_ADMINS: ${DJANGO_ADMINS:-}

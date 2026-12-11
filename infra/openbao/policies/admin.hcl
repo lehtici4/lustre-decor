@@ -1,6 +1,6 @@
 # Política "admin" do cofre (Letícia e Nathan). Administra conteúdo e
 # configuração sem ser root: o root token só existe na cerimônia inicial e é
-# revogado em seguida (docs/cofre.md). Não dá acesso a sys/raw nem a
+# revogado em seguida (README.md). Não dá acesso a sys/raw nem a
 # sys/rotate, que continuam exigindo root.
 
 # Segredos do projeto (KV v2)

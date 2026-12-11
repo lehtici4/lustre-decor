@@ -1,195 +1,184 @@
-# Lustre Decor
+# LustreDecor
 
-E-commerce acadêmico de produtos para casa, estruturado para demonstrar desenvolvimento seguro, segmentação e princípios de Zero Trust. Não há integração nem simulação de pagamento — é um recorte funcional para o laboratório de segurança.
+E-commerce de produtos para casa construído como laboratório de segurança na PUCPR. A loja em si é simples (catálogo, carrinho, pedidos e um marketplace de parceiros). O trabalho está em volta dela: a aplicação roda em duas VMs, uma na DMZ e outra na rede interna, e cada camada tem a sua defesa e a sua detecção.
 
-## Funcionalidades
+Projeto acadêmico em equipe. A minha parte foi a aplicação e a detecção: validação da detecção ao vivo, pentest autenticado da aplicação, regras e decoders do Wazuh e instrumentação dos logs da aplicação.
 
-- Catálogo público de produtos.
-- Cadastro, login e logout de clientes.
-- Carrinho (adicionar, alterar quantidade, remover) com autorização por objeto.
-- Registro de pedidos a partir do carrinho (sem pagamento) e histórico "Meus pedidos".
-- Administração via Django Admin, com MFA (TOTP) obrigatório para contas de staff/superusuário.
-- Logs de segurança estruturados em JSON (login, logout, cadastro, bloqueio por força bruta, acesso negado a objeto de outro usuário, criação de pedido, alterações administrativas).
-- Alertas por e-mail para os dois eventos mais acionáveis (bloqueio por força bruta e tentativa de acessar objeto de outro usuário) — ver "Alertas de segurança" abaixo.
-- Regras de negócio isoladas em `backend/apps/core/services/`, separadas das views.
-- Perfil de produção local com Nginx + ModSecurity/OWASP CRS (estáticos + proxy reverso + rate limiting + WAF) e backend via Gunicorn.
+## Arquitetura
 
-## Pré-requisitos
+```mermaid
+flowchart LR
+    U[Cliente / Internet] -->|HTTPS| W
+    A[Administrador] -->|Twingate + MFA| TG[Conectores Twingate]
 
-- Docker com Docker Compose v2
-- PowerShell 7+ (Windows) **ou** bash (Linux/macOS, inclusive as VMs Ubuntu do laboratório) para os scripts locais de inicialização — ver `infra/scripts/`, há uma versão de cada um dos dois lados.
+    subgraph DMZ ["DMZ · 192.168.9.34"]
+        W[Nginx + ModSecurity<br/>OWASP CRS]
+        F2B[Fail2ban]
+    end
 
-## Inicialização
+    subgraph INT ["Rede interna · 192.168.9.50"]
+        B[Django / DRF<br/>Gunicorn]
+        P[(PostgreSQL)]
+        V[OpenBao]
+        WZ[Wazuh]
+        FA[Falco]
+    end
 
-```powershell
-Copy-Item .env.example .env
-./infra/scripts/init-secrets.ps1
-docker compose up --build
+    W -->|mTLS| B
+    B -->|TLS 1.3 verify-full| P
+    V -. segredos .-> B
+    W -. logs .-> WZ
+    B -. logs .-> WZ
+    TG -.-> DMZ
+    TG -.-> INT
 ```
 
-Linux/macOS (mesma coisa, script equivalente):
+| Host | IP | Papel | O que roda |
+|---|---|---|---|
+| ep137-pucpr | 192.168.9.34 | DMZ | WAF (Nginx + ModSecurity/CRS) servindo o frontend React, Fail2ban, agente Wazuh e conector Twingate. Docker Compose |
+| ep138-pucpr | 192.168.9.50 | Rede interna | backend Django/DRF + Gunicorn, PostgreSQL, Wazuh (manager, indexer e dashboard), OpenBao, Falco, agente Wazuh e conector Twingate. Docker Swarm |
+| pfSense 2.7.2 | 192.168.9.16 | Firewall | interfaces da DMZ, rede interna, rede do atacante, WAN e gerência |
+
+Na VM interna, o Docker separa as redes `application_net`, `database_net`, `wazuh_net` e `monitoring_net`. A `database_net` é `internal`, sem rota de saída, e o backend é o único serviço que participa ao mesmo tempo da rede de aplicação e da de banco.
+
+### Orquestração
+
+A VM interna roda **Docker Swarm** (um nó) com três stacks separadas, cada uma com o seu arquivo:
+
+| Stack | Arquivo | Serviços |
+|---|---|---|
+| aplicação | `docker-stack.interna.yml` | backend e PostgreSQL |
+| SIEM | `docker-stack.wazuh.yml` | Wazuh indexer, manager e dashboard |
+| cofre | `docker-stack.cofre.yml` | OpenBao |
+
+Usar Swarm em vez de Compose na interna trouxe três coisas:
+
+- **Secrets do Swarm** (`external: true`): as senhas e os certificados são criados uma vez no cluster e entregues em `/run/secrets` só para o serviço que precisa deles. Não ficam em arquivo no servidor nem aparecem em `docker service inspect`.
+- **Redes overlay isoladas** por stack, e a de banco marcada como `internal`, sem saída.
+- **`restart_policy`**: se um container cai, ou se a resposta ativa mata um container comprometido, o Swarm sobe outro limpo a partir da imagem.
+
+A DMZ roda Docker Compose, já que tem só o WAF.
+
+## Controles por camada
+
+### Acesso administrativo (ZTNA)
+
+O acesso de administração às VMs (SSH, Wazuh, cofre e pfSense) é feito pelo **Twingate**, com um conector em cada VM. A identidade vem de login social (GitHub) com MFA, e cada recurso só aparece pra quem está no grupo certo.
+
+| Recurso | Destino | Política |
+|---|---|---|
+| ssh-dmz | 192.168.9.34:22 | `zt-admin`: MFA, reautenticação a cada 8 h |
+| ssh-interna | 192.168.9.50:22 | `zt-admin` |
+| wazuh.lustre | 192.168.9.50:443 | `zt-admin` |
+| cofre.lustre | 192.168.9.50:8200 | `zt-critico`: MFA, reautenticação a cada 1 h |
+| pfsense.lustre | 192.168.9.16:443 | `zt-critico` |
+
+O console de administração do próprio Twingate também exige MFA, com reautenticação a cada 1 h.
+
+### Borda
+
+- WAF com **ModSecurity + OWASP Core Rule Set** na frente de tudo. SQLi, XSS e path traversal recebem 403, e o bloqueio gera alerta no Wazuh.
+- Rate limit no Nginx para o login e para a verificação do MFA (429 quando estoura), allowlist do cabeçalho `Host` e HSTS.
+- **Fail2ban** (nftables) lendo o log do WAF e banindo IPs que insistem.
+
+### Transporte
+
+- **mTLS do WAF pro backend**, com certificado de cliente emitido por uma CA interna (EC P-256). Uma conexão sem certificado é recusada e gera alerta.
+- **TLS 1.3 com `verify-full` do backend pro PostgreSQL.** O `pg_hba` só aceita `hostssl`, e a aplicação usa um papel de banco restrito, separado do dono do schema.
+
+### Aplicação
+
+- **RBAC** com 4 papéis em grupos do Django: `cliente`, `parceiro`, `administrador` e `tester`. Ninguém se promove pelo cadastro: papel privilegiado só por concessão de um administrador.
+- **MFA TOTP obrigatório** no login (django-otp), inclusive no Django Admin.
+- **Autorização por objeto.** Um cliente não acessa carrinho nem pedido de outro, e um parceiro só enxerga os produtos e itens de pedido da própria loja. Tentativas respondem 404 e viram evento de segurança.
+- **Throttling de login** pelo IP real do cliente (o último item do `X-Forwarded-For` que o WAF anexa).
+- **Logs de segurança em JSON** (falha de login, MFA inválido, acesso a objeto alheio, rota privilegiada negada, ações no admin), coletados pelo Wazuh.
+
+### Segredos
+
+- Nada de segredo no repositório. Os segredos chegam aos containers como **Docker Secrets** versionados.
+- A origem é um cofre **OpenBao 2.7.1**: unseal Shamir (3 partes, 2 para abrir), login userpass com política `admin`, tokens de 8 h e log de auditoria enviado ao Wazuh.
+
+### Containers
+
+Nenhum container roda privilegiado ou monta o `docker.sock`.
+
+## Detecção e resposta
+
+### Wazuh 4.14.7
+
+Manager, indexer e dashboard ficam na VM interna, com agentes no host das duas VMs. A comunicação interna do Wazuh também é TLS com verificação completa, usando uma CA separada da CA da aplicação. Escrevi regras e decoders próprios para cada fonte:
+
+| Fonte | Regras | O que detecta |
+|---|---|---|
+| Backend Django | 1001xx | falha de login, força bruta por origem, MFA inválido repetido, throttling, IDOR e enumeração, rota privilegiada negada, conexão recusada pelo mTLS |
+| PostgreSQL | 10013x | conexão sem TLS recusada pelo `pg_hba`, falha de senha, força bruta |
+| Falco | 1002xx | shell em container, acesso ao `docker.sock`, secret lido, evasão, conexão de saída, mapeados no MITRE ATT&CK |
+| WAF | 1003xx | bloqueio do ModSecurity, rajada de bloqueios, `limit_req`, 502 do backend |
+| Fail2ban | 1004xx | ban, unban e reincidência |
+| Twingate | 1007xx | eventos de acesso administrativo |
+| Saúde dos agentes | 1008xx | agente ou sensor sem enviar eventos |
+
+### Falco e resposta ativa
+
+O Falco roda no host da VM interna, com regras próprias em `infra/falco/rules.d/`. Alguns alertas disparam resposta automática pelo Wazuh:
+
+| Alerta | Resposta |
+|---|---|
+| shell em container, `docker.sock`, container privilegiado, secret lido, ferramenta de rede | pausa o container, guarda evidências (inspect, top, diff e logs) e recria o container a partir da imagem, descartando o que o atacante deixou |
+| conexão de saída para IP público | bloqueia o IP de destino na chain `DOCKER-USER` por 1 h |
+| tentativa de parar um sensor | religa o Falco e o Fail2ban |
+| Falco sem eventos há 1 h | reinicia o Falco, no máximo uma vez por hora |
+
+## Pentest e correções
+
+O ambiente foi atacado a partir de uma máquina Kali (192.168.111.9). Estes controles funcionaram já no pentest:
+
+- WAF bloqueando SQLi e XSS com 403 (alerta 100301)
+- mTLS recusando conexão direta ao backend (alerta 100120)
+- Falco detectando shell em container (alerta 100210)
+- Fail2ban, hardening dos containers, PostgreSQL segmentado com TLS `verify-full`, RBAC e MFA
+
+Duas lacunas de **detecção** apareceram no pentest autenticado, e eu corrigi e validei as duas ao vivo:
+
+- **VULN-06, força bruta sem evento.** Requisições de login malformadas (HTTP 400) e falhas no login do admin não geravam evento, então nem o Wazuh nem o Fail2ban reagiam. O Django passou a registrar `login_failed` em todos esses casos, e ganhou regras e jail correspondentes.
+- **VULN-07, abuso autenticado invisível.** Um usuário logado testando IDs de outros pedidos ou entrando em rotas de parceiro não deixava rastro. Agora a aplicação gera `object_not_found` e `privileged_route_denied`, e o Wazuh alerta na tentativa isolada e na sequência (enumeração).
+
+## Testes de segurança
+
+- **115 testes** no backend (pytest), cobrindo autenticação, MFA, papéis, isolamento entre lojas e entre clientes.
+- **Semgrep (SAST).** Encontrou o Nginx repassando o cabeçalho `Host` do cliente direto pro backend, o que permitiria forjar o host. Corrigi com uma allowlist no Nginx, e a varredura ficou em 0 achados.
+- **OWASP ZAP (DAST)**, com varredura anônima e autenticada. Os relatórios estão em [`security/zap/`](security/zap/).
+
+## Conta de avaliação
+
+O comando `seed_test_user` cria a conta `teste@pucparana.com`, com senha fixa e sem MFA, para a avaliação do trabalho. Ela tem o papel `tester`, que tem as mesmas permissões de cliente. Mesmo se alguém colocar essa conta num grupo privilegiado ou marcar `is_staff` no banco, o código continua tratando ela como cliente, e o Admin recusa salvar essa combinação. A isenção de MFA vem da variável `MFA_EXEMPT_USERS`. Fora da avaliação, o certo é subir com ela vazia e não rodar o seed.
+
+## Rodando
+
+Desenvolvimento (Vite com hot-reload):
 
 ```bash
 cp .env.example .env
-./infra/scripts/init-secrets.sh
+./infra/scripts/init-secrets.sh     # gera os segredos locais em secrets/
 docker compose up --build
-```
-
-A aplicação ficará disponível em <http://127.0.0.1:5173>. O frontend encaminha `/api`, `/admin`, `/account` e `/static` ao backend dentro da rede Docker — o backend e o PostgreSQL não publicam portas próprias no host.
-
-Para validar a configuração sem iniciar os serviços:
-
-```powershell
-docker compose config --quiet
-```
-
-## Migrações e dados de demonstração
-
-Com os containers em execução:
-
-```powershell
 docker compose exec backend python manage.py migrate
 docker compose exec backend python manage.py seed_catalog
 ```
 
-`seed_catalog` popula o catálogo com produtos fictícios (é seguro rodar de novo; ele atualiza em vez de duplicar).
+A loja fica em <http://127.0.0.1:5173>. Contas de staff precisam configurar o TOTP no primeiro acesso.
 
-## Criando um usuário administrador
-
-```powershell
-docker compose exec backend python manage.py createsuperuser
-```
-
-Contas de staff/superusuário exigem MFA (TOTP) para acessar `/admin/`. Primeiro acesso:
-
-1. Acesse <http://127.0.0.1:5173/account/login/> e entre com usuário e senha.
-2. Você será direcionado a configurar o segundo fator. Escaneie o QR code com qualquer aplicativo autenticador TOTP (Google Authenticator, Microsoft Authenticator, Authy, 1Password, Bitwarden etc.) — não precisa ser um app específico, o padrão é aberto (RFC 6238). O nome que aparece no app é só um rótulo (`LustreDecor: <usuário>`), não precisa ser o nome real.
-3. Confirme com o código de 6 dígitos gerado pelo app.
-4. A partir daí, todo login em `/admin/` pede usuário, senha e o código do app.
-
-Guarde os códigos de backup exibidos na configuração — eles permitem entrar caso perca acesso ao autenticador.
-
-## Alertas de segurança
-
-Além do log estruturado (todo evento de segurança já cai no `stdout` em JSON), os dois eventos mais acionáveis também disparam um e-mail: bloqueio por força bruta no login e tentativa de um cliente acessar carrinho/pedido de outro usuário. Por padrão o e-mail vai para o [Mailpit](https://mailpit.axllent.org/) local (sobe junto com `docker compose up`, sem precisar de credencial SMTP de verdade) — a interface fica em <http://127.0.0.1:8025>.
-
-Para os alertas saírem de fato, defina `DJANGO_ADMINS` no seu `.env` (formato `Nome:email@exemplo.com`, pode ter mais de um separado por vírgula). Sem isso configurado, o alerta simplesmente não é enviado — o resto da aplicação funciona normalmente.
-
-## Perfil de produção local (Nginx + ModSecurity/OWASP CRS + Gunicorn + TLS)
-
-O dia a dia de desenvolvimento usa o Vite (hot-reload, sem TLS). Para rodar mais perto do desenho final — um único container (`waf`) servindo o frontend compilado, terminando TLS, fazendo proxy reverso e filtrando toda requisição por um WAF (ModSecurity + OWASP Core Rule Set), mais o backend via Gunicorn, sem o servidor de desenvolvimento do Django — gere antes a CA interna (TLS nos saltos internos, ver "TLS interno" abaixo) e suba:
+Perfil de produção local (WAF, Gunicorn e TLS nos saltos internos):
 
 ```bash
-./infra/scripts/generate-internal-pki.sh     # Git Bash no Windows
+./infra/scripts/generate-internal-pki.sh
 docker compose -f docker-compose.prod.yml up --build
 ```
 
-A aplicação fica em <https://127.0.0.1:8443> (a porta 8080 só redireciona para lá). As migrações e o `collectstatic` rodam automaticamente na inicialização do backend; para criar admin/popular o catálogo, use os mesmos comandos acima trocando `docker compose` por `docker compose -f docker-compose.prod.yml`. Backend e PostgreSQL continuam sem porta publicada.
+Fica em <https://127.0.0.1:8443>, com certificado autoassinado.
 
-O WAF bloqueia (403) requisições que pareçam SQLi, XSS, path traversal e outros padrões genéricos de ataque, com nível de paranoia 1 (o padrão recomendado pelo próprio CRS — mais alto significa mais regras ativas e mais chance de falso positivo). Para ajustar, defina `WAF_PARANOIA` no `.env` (1 a 4) antes de subir o perfil.
-
-### TLS local
-
-O certificado é autoassinado — o navegador vai mostrar um aviso de "conexão não segura" na primeira visita. Isso é esperado: clique em "Avançado" → "Prosseguir mesmo assim" (o texto exato varia por navegador).
-
-Para gerar (ou renovar, ele expira em ~825 dias) o certificado:
-
-```powershell
-./infra/scripts/generate-tls-cert.ps1 127.0.0.1
-```
+Testes:
 
 ```bash
-./infra/scripts/generate-tls-cert.sh 127.0.0.1
-```
-
-Os arquivos ficam em `secrets/tls/` (fora do Git, como os demais segredos). **Todo** endereço usado pra acessar a aplicação — IP, hostname, `127.0.0.1` — vai só no `SAN` (Subject Alternative Name) do certificado, nunca no `CN`: o `CN` gerado é um rótulo genérico (`LustreDecor`), porque navegadores e clientes HTTP modernos validam pelo SAN, não pelo CN (RFC 6125) — certificado que depende do CN pro endereço é rejeitado. Os scripts já cuidam disso — aceitam mais de um endereço (`./generate-tls-cert.sh 192.168.9.34`) e sempre incluem `127.0.0.1`/`localhost` no SAN, além do que for passado.
-
-Decisão do laboratório (sem domínio público, então nem Let's Encrypt nem qualquer outra CA pública servem): certificado **autoassinado ou emitido por uma CA interna** do laboratório, sempre com o IP real no SAN. Se a equipe já tiver uma CA interna própria, é só substituir `secrets/tls/localhost.{crt,key}` pelo par emitido por ela — a aplicação não distingue a origem do certificado, só exige que o SAN bata com o endereço acessado.
-
-### TLS interno (waf → backend → PostgreSQL)
-
-TLS não termina na borda: o `waf` fala com o backend em HTTPS com **autenticação mútua** (mTLS) e o backend fala com o PostgreSQL em TLS com `verify-full`. Os certificados vêm de uma CA própria do laboratório:
-
-```bash
-./infra/scripts/generate-internal-pki.sh            # cria só o que falta
-./infra/scripts/generate-internal-pki.sh --force    # recria tudo (CA nova)
-```
-
-Gera em `secrets/pki/`: `ca.crt`/`ca.key` (CA), `backend.crt` (servidor do Gunicorn, SAN `backend.lustre.internal`, `backend`, `localhost`, `127.0.0.1`, `192.168.9.50`), `waf-client.crt` (identidade do `waf` perante o backend) e `postgres.crt` (SAN `postgres`). A `ca.key` só serve para emitir — guarde fora dos servidores.
-
-Sem esses arquivos o backend **não sobe** e o Django não conecta ao banco (fail-closed): não existe modo de cair silenciosamente para HTTP ou para Postgres sem TLS. Em host Linux com Compose (não Swarm), os secrets de arquivo mantêm dono/permissão do host — `backend.key` precisa ser legível pelo UID 10001 e `waf-client.key` pelo UID 101.
-
-## Publicando na rede do laboratório
-
-Por padrão tudo aqui só escuta em `127.0.0.1` — de propósito, pra não expor nada sem querer enquanto se desenvolve. Pra publicar o perfil de produção local na VM do laboratório (`192.168.9.34`, DMZ — `ep137-pucpr`), ajuste o `.env` antes de subir:
-
-```env
-WAF_BIND_HOST=192.168.9.34
-WAF_EXTRA_HOST=192.168.9.34:8443
-DJANGO_ALLOWED_HOSTS=192.168.9.34,localhost,127.0.0.1,backend
-DJANGO_CORS_ALLOWED_ORIGINS=https://192.168.9.34:8443
-DJANGO_CSRF_TRUSTED_ORIGINS=https://192.168.9.34:8443
-```
-
-E gere o certificado já com esse IP no SAN (seção acima) antes de subir:
-
-```bash
-./infra/scripts/generate-tls-cert.sh 192.168.9.34
-docker compose -f docker-compose.prod.yml up -d --build
-```
-
-Sem `WAF_EXTRA_HOST` configurado, o `waf` responde `400` pra qualquer requisição que chegue com esse IP no cabeçalho `Host` (é a allowlist contra Host header injection — ver `docs/security.md`). Sem `DJANGO_CSRF_TRUSTED_ORIGINS`, formulários que alteram estado falham o CSRF silenciosamente. As duas variáveis têm que apontar pro mesmo endereço usado no navegador.
-
-### Duas VMs (WAF na DMZ, backend na rede interna)
-
-O acima assume `waf` e `backend` no mesmo host. Pra topologia real do laboratório — `waf` na VM da DMZ (`192.168.9.34`, `ep137-pucpr`) e `backend`/`postgres` na VM da rede interna (`192.168.9.50`, `ep138-pucpr`), com pfSense entre as duas — use os dois arquivos dedicados em vez do `docker-compose.prod.yml`:
-
-- **`docker-compose.dmz.yml`** (na VM da DMZ): só o `waf`, `docker compose` normal. `BACKEND_UPSTREAM` já aponta pro IP do backend na rede interna.
-- **`docker-stack.interna.yml`** (na VM interna): `backend` + `postgres`, formato **Swarm** (`docker stack deploy`), não `docker compose` — os comentários no topo do arquivo explicam as diferenças reais (sem `build:`, sem `depends_on`, secrets vindos do Swarm).
-
-Os dois arquivos têm os valores de rede (IPs, portas, allowlist) fixos no próprio arquivo, não via `.env` — evita o mesmo problema de `.env` compartilhado entre perfis descrito acima. O parâmetro que conecta os dois é `BACKEND_UPSTREAM`, usado em `nginx/templates/conf.d/default.conf.template` pra decidir pra onde o `waf` faz proxy (`backend:8000` por padrão nos perfis de host único; o IP real da outra VM nesta topologia).
-
-TLS interno nessa topologia: rode `generate-internal-pki.sh` **na VM interna**, crie os secrets do Swarm listados no fim do `docker-stack.interna.yml` e leve para `secrets/pki/` da DMZ só `ca.crt`, `waf-client.crt` e `waf-client.key` (esta com dono UID 101). O salto DMZ → interna atravessa o pfSense em HTTPS com mTLS.
-
-`/static/` (CSS/JS do Django Admin e da tela de MFA) não depende de volume compartilhado — o backend serve os próprios estáticos via [WhiteNoise](https://whitenoise.readthedocs.io/), e o `waf` só faz `proxy_pass` pra ele, igual às outras rotas. Funciona igual com os dois no mesmo host ou em VMs separadas.
-
-## Testes
-
-```powershell
 docker compose run --rm backend pytest
 ```
-
-```powershell
-docker compose run --rm frontend npm run build
-docker compose run --rm frontend npm run lint
-```
-
-## Principais endpoints da API (`/api/v1/`)
-
-| Método | Rota | Acesso |
-|---|---|---|
-| GET | `/products/`, `/products/{id}/` | Público |
-| GET | `/auth/csrf/` | Público (define cookie CSRF) |
-| POST | `/auth/register/`, `/auth/login/` | Público (login com throttling) |
-| POST | `/auth/logout/` | Autenticado |
-| GET | `/auth/me/` | Autenticado |
-| GET/POST | `/cart/`, `/cart/items/` | Cliente autenticado, dono do carrinho |
-| PATCH/DELETE | `/cart/items/{id}/` | Dono do carrinho |
-| GET/POST | `/orders/` | Cliente autenticado |
-| GET | `/orders/{id}/` | Dono do pedido |
-| GET | `/health/` | Interno/monitoramento |
-
-## Segredos
-
-O arquivo `.env` contém somente configuração local não sensível. O script `init-secrets` (`.ps1` no Windows, `.sh` em Linux/macOS — mesma lógica, nunca sobrescreve um segredo já existente) cria valores aleatórios em `secrets/` (chave do Django, senha do papel dono do banco e senha do papel de execução restrito), que está ignorado pelo Git. O Compose monta esses arquivos em `/run/secrets`; eles nunca são incorporados às imagens.
-
-Docker Compose Secrets protege a entrega ao container, mas os arquivos de origem continuam sendo arquivos locais. Em produção, sua origem deverá ser um gerenciador de segredos apropriado à plataforma.
-
-## Documentação
-
-- [Arquitetura](docs/architecture.md)
-- [Decisões de segurança](docs/security.md)
-- [Autenticação e MFA](docs/authentication.md)
-- [Autorização: papéis e marketplace](docs/authorization.md)
-- [Detecção no host: Fail2ban e Falco](docs/deteccao.md)
-- [SIEM: Wazuh](docs/wazuh.md)

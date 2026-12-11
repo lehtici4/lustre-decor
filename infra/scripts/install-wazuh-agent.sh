@@ -37,7 +37,7 @@ if [ ! -s "$pass_file" ]; then
   # Agente já instalado e registrado: a senha só serve para (re)registro e já
   # está em /var/ossec/etc/authd.pass. Reexecutar o script (atualizar o bloco
   # de configuração, a resposta ativa) não exige recriar o arquivo em texto
-  # puro que a docs/wazuh.md manda apagar depois da implantação.
+  # puro que a README.md manda apagar depois da implantação.
   if dpkg -s wazuh-agent >/dev/null 2>&1 && [ -s /var/ossec/etc/client.keys ]; then
     pass_file=""
   else
