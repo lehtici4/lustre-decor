@@ -41,6 +41,24 @@ flowchart LR
 
 Na VM interna, o Docker separa as redes `application_net`, `database_net`, `wazuh_net` e `monitoring_net`. A `database_net` é `internal`, sem rota de saída, e o backend é o único serviço que participa ao mesmo tempo da rede de aplicação e da de banco.
 
+### Orquestração
+
+A VM interna roda **Docker Swarm** (um nó) com três stacks separadas, cada uma com o seu arquivo:
+
+| Stack | Arquivo | Serviços |
+|---|---|---|
+| aplicação | `docker-stack.interna.yml` | backend e PostgreSQL |
+| SIEM | `docker-stack.wazuh.yml` | Wazuh indexer, manager e dashboard |
+| cofre | `docker-stack.cofre.yml` | OpenBao |
+
+Usar Swarm em vez de Compose na interna trouxe três coisas:
+
+- **Secrets do Swarm** (`external: true`): as senhas e os certificados são criados uma vez no cluster e entregues em `/run/secrets` só para o serviço que precisa deles. Não ficam em arquivo no servidor nem aparecem em `docker service inspect`.
+- **Redes overlay isoladas** por stack, e a de banco marcada como `internal`, sem saída.
+- **`restart_policy`**: se um container cai, ou se a resposta ativa mata um container comprometido, o Swarm sobe outro limpo a partir da imagem.
+
+A DMZ roda Docker Compose, já que tem só o WAF.
+
 ## Controles por camada
 
 ### Acesso administrativo (ZTNA)
