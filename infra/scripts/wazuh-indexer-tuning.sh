@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Ajustes do Wazuh indexer para nó único (VM interna .50). Sem sudo: grupo
-# docker. Idempotente — pode rodar de novo. Ver docs/wazuh.md "Desempenho".
+# docker. Idempotente — pode rodar de novo. Ver README.md "Desempenho".
 #
 #   ./infra/scripts/wazuh-indexer-tuning.sh
 #

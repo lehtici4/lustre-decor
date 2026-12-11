@@ -1,7 +1,7 @@
 <!--
   Decoders do Lustre Decor (Wazuh manager). IDs de regra correspondentes em
   local_rules.xml. Linhas de exemplo para testar com wazuh-logtest em
-  docs/wazuh.md.
+  README.md.
 -->
 
 <!--

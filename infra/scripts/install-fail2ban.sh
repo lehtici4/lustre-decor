@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Instala e configura o Fail2ban no HOST (não em container — ver
-# docs/deteccao.md e Plano de Deploy, §3 "quem vigia o host fica no host").
+# README.md e Plano de Deploy, §3 "quem vigia o host fica no host").
 #
 # Uso (na raiz do repositório, como root):
 #   sudo FAIL2BAN_IGNOREIP="192.168.9.10" ./infra/scripts/install-fail2ban.sh dmz

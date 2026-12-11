@@ -1,5 +1,5 @@
 """Papéis (cliente, parceiro, administrador, tester) e marketplace de lojas
-parceiras. Ver apps/accounts/roles.py e docs/authorization.md."""
+parceiras. Ver apps/accounts/roles.py e README.md."""
 
 import logging
 

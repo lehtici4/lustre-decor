@@ -1,5 +1,5 @@
 # Fail2ban — host da DMZ (192.168.9.34). Instalado por
-# infra/scripts/install-fail2ban.sh dmz. Ver docs/deteccao.md.
+# infra/scripts/install-fail2ban.sh dmz. Ver README.md.
 #
 # POR QUE AÇÃO NO HOOK "forward":
 # O waf roda em container com porta publicada pelo Docker. O tráfego para
@@ -60,7 +60,7 @@ action   = %(action_lustre)s
 # Bloqueios do ModSecurity/CRS. Durante a varredura do OWASP ZAP (T07) o IP do
 # Kali seria banido no meio do scan — para esse teste específico, pausar a
 # jail (fail2ban-client stop lustre-waf) e religar em seguida
-# (fail2ban-client reload --restart lustre-waf) — ver docs/deteccao.md.
+# (fail2ban-client reload --restart lustre-waf) — ver README.md.
 [lustre-waf]
 enabled  = true
 backend  = auto

@@ -5,7 +5,7 @@
 #   ./infra/scripts/wazuh-diagnostico.sh              # imprime na tela
 #   ./infra/scripts/wazuh-diagnostico.sh > ~/wazuh-diag.txt 2>&1
 #
-# O que procurar na saída está em docs/wazuh.md, seção "Desempenho".
+# O que procurar na saída está em README.md, seção "Desempenho".
 # A senha do admin do indexer é lida do secret dentro do container do manager
 # e passada ao curl por stdin (-K -): não aparece na tela nem em `ps`.
 set -uo pipefail

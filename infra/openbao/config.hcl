@@ -1,6 +1,6 @@
 # Cofre de segredos do Lustre Decor (OpenBao) — configuração do servidor.
 # Montado em /openbao/config/cofre.hcl pelo docker-stack.cofre.yml.
-# Ver docs/cofre.md.
+# Ver README.md.
 
 ui        = true
 log_level = "info"
@@ -8,7 +8,7 @@ log_level = "info"
 # Integrated storage (raft): a recomendação é desligar o mlock — ele não
 # combina com os arquivos mapeados em memória do raft. Consequência: com swap
 # ativo na VM, páginas do processo podem ir para o disco (registrado em
-# docs/cofre.md, "Limites").
+# README.md, "Limites").
 disable_mlock = true
 
 api_addr     = "https://192.168.9.50:8200"

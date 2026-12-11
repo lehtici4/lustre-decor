@@ -1,6 +1,6 @@
 # Falco — configuração do Lustre Decor (sobrepõe /etc/falco/falco.yaml).
 # Instalado em /etc/falco/config.d/ por infra/scripts/install-falco.sh.
-# Ver docs/deteccao.md.
+# Ver README.md.
 
 # Driver modern eBPF (CO-RE): não precisa de kernel headers, DKMS nem módulo
 # de kernel; exige kernel >= 5.8 com BTF (Ubuntu 22.04/24.04 atendem). Falco

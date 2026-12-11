@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Instala o Falco no HOST (pacote apt, driver modern_ebpf) e aplica a
 # configuração + regras do Lustre Decor. Rodar nos DOIS hosts (DMZ .34 e
-# interna .50). Etapa 3.4/3.5 do plano. Ver docs/deteccao.md.
+# interna .50). Etapa 3.4/3.5 do plano. Ver README.md.
 #
 # Uso (na raiz do repositório, como root):
 #   sudo ./infra/scripts/install-falco.sh                         # 0.45.1 (padrão)

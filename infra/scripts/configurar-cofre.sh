@@ -123,4 +123,4 @@ if [ "$(bao token lookup -format=json | python3 -c 'import json,sys; print(" ".j
     echo "Root token revogado. Daqui em diante: source infra/openbao/cofre.sh; cofre_login <usuário>"
   fi
 fi
-echo "Pronto. Próximo: ./infra/scripts/cofre-para-swarm.sh (docs/cofre.md)."
+echo "Pronto. Próximo: ./infra/scripts/cofre-para-swarm.sh (README.md)."

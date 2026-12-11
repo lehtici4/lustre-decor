@@ -12,7 +12,7 @@
 # Docker Secret não são recriadas. Os valores passam do cofre para o
 # `docker secret create` por pipe — nunca em arquivo nem na tela.
 # Atenção: senha do Postgres nova exige também ALTER ROLE no banco
-# (docs/cofre.md, "Rotação").
+# (README.md, "Rotação").
 set -euo pipefail
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 repo="$(cd "$script_dir/../.." && pwd)"

@@ -60,7 +60,7 @@ services:
       # MFA (TOTP) obrigatório no login da loja para todas as contas, exceto
       # as listadas aqui (nome de usuário). Só a conta de avaliação exigida
       # pelo professor fica liberada — não há serviço de e-mail no lab, então
-      # a recuperação é por códigos de backup. Ver docs/authentication.md.
+      # a recuperação é por códigos de backup. Ver README.md.
       MFA_EXEMPT_USERS: "teste@pucparana.com"
       POSTGRES_DB: ${POSTGRES_DB:-lustre_decor}
       POSTGRES_HOST: ${POSTGRES_HOST:-postgres}
@@ -74,7 +74,7 @@ services:
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
       DJANGO_ADMINS: ${DJANGO_ADMINS:-}
       # Sprint 2: "true" troca o login para OIDC + Keycloak (ver
-      # backend/config/settings/auth.py e docs/authentication.md).
+      # backend/config/settings/auth.py e README.md).
       ENABLE_OIDC: "false"
       # HTTPS com mTLS no Gunicorn (docker/gunicorn.conf.py): só aceita
       # cliente com certificado da CA interna — o waf da DMZ.
@@ -231,7 +231,7 @@ secrets:
   # Secrets do Swarm são imutáveis: para renovar, criar com nome novo (ex.:
   # backend_tls_cert_v2) e trocar a referência aqui.
   #
-  # Cofre (docs/cofre.md): os três segredos abaixo vêm do OpenBao, com a
+  # Cofre (README.md): os três segredos abaixo vêm do OpenBao, com a
   # versão no nome (django_secret_key_v1...). infra/scripts/cofre-para-swarm.sh
   # cria os secrets e exporta as variáveis; sem elas, valem os nomes antigos.
   django_secret_key:
